@@ -99,7 +99,7 @@ def sendUDPDatagram(data,dstPort,dstIP):
     destino = struct.pack('!H', dstPort)
     # Otbener la Longitud y checksum
     longitud = struct.pack('!H', UDP_HLEN + len(data))
-    checksum = struct.pack('!H', 0x0000)
+    checksum = struct.pack('H', 0x0000)
 
     #dataSent = struct.pack()
 
