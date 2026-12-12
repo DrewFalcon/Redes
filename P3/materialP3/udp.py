@@ -45,12 +45,33 @@ def process_UDP_datagram(us,header,data,srcIP):
             -data: array de bytes con el conenido del datagrama UDP
             -srcIP: dirección IP que ha enviado el datagrama actual.
         Retorno: Ninguno
-          
+
     '''
+
+    if len(data) < UDP_HLEN:
+        return
+
+    # Extraer los campos de la cabecera UDP
+
+    # Otbener el puerto Origen
+    origen = struct.unpack('!H', data[0:2])[0]  
+    # Otbener el puerto Destino
+    destino = struct.unpack('!H', data[2:4])[0]  
+    # Otbener la Longitud y checksum
+    longitud = struct.unpack('!H', data[4:6])[0]
+    checksum = struct.unpack('!H', data[6:8])[0] #data[6:UDP_HLEN]?
+
+    # Obtener los datos que envie
+    payload = data[UDP_HLEN:]
+
+
+    logging.debug(f'Puerto origen={origen} puerto destino={destino} datos={payload}')
+
+    return
 
 
 def sendUDPDatagram(data,dstPort,dstIP):
-     '''
+    '''
         Nombre: sendUDPDatagram
         Descripción: Esta función construye un datagrama UDP y lo envía
         Esta función debe realizar, al menos, las siguientes tareas:
@@ -64,10 +85,30 @@ def sendUDPDatagram(data,dstPort,dstIP):
             -data: array de bytes con los datos a incluir como payload en el datagrama UDP
             -dstPort: entero de 16 bits que indica el número de puerto destino a usar
             -dstIP: entero de 32 bits con la IP destino del datagrama UDP
-        Retorno: True o False en función de si se ha enviado el datagrama correctamente o no
-          
+        Retorno: True o False en función de si se ha enviado el datagrama correctamente o no  
     '''
-udp_datagram = bytes()
+    udp_datagram = bytes()
+    originPort = getUDPSourcePort()
+    # Chequeo?
+    if originPort is None: # o if is not originPort:
+        return False
+
+    # Otbener el puerto Origen
+    origen = struct.pack('!H', originPort)
+    # Otbener el puerto Destino
+    destino = struct.pack('!H', dstPort)
+    # Otbener la Longitud y checksum
+    longitud = struct.pack('!H', UDP_HLEN + len(data))
+    checksum = struct.pack('!H', 0x0000)
+
+    #dataSent = struct.pack()
+
+    udp_datagram = origen + destino + longitud + checksum + data
+
+    sendIPDatagram(dstIP, udp_datagram, UDP_PROTO)
+
+
+    return True
 
 
 def initUDP():
@@ -82,3 +123,4 @@ def initUDP():
         Retorno: Ninguno
           
     '''
+    registerIPProtocol(process_UDP_datagram, UDP_PROTO) # 17 es UDP_PROTO
