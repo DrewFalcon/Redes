@@ -68,10 +68,10 @@ if __name__ == "__main__":
 	#TODO: construir mensaje ICMP según opción --icmpsize
 
 	if args.icmpsize is not None:
-		icmp_data = b"" 
+		#icmp_data = b"" 
 
 		#for i in range(args.icmpsize):
-		icmp_data += ''.join(chr(ord('A') + (i % 26)) for i in range(args.icmpsize)).encode()
+		icmp_data = ''.join(chr(ord('A') + (i % 26)) for i in range(args.icmpsize - 8)).encode()
 	else:
 		icmp_data = b'ABCDEFGHIJKL'
 
