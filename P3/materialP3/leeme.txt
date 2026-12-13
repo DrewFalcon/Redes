@@ -1,1 +1,58 @@
-No se que va exactamente aqui pero estoy SEGURO de que se va a pedir de nuevo en esta practica.
+PRACTICA 3 - REDES DE COMUNICACIONES - UAM
+
+Autores: Carlos Méndez & Andrés Falcón
+Grupo: 1311
+Pareja: 4
+
+Criterios de Evaluación
+----------------------------------------------------------------------------
+
+1. Cumplir la normativa de entrega:
+    - REALIZADO
+    - Se incluyen los siete archivos Python exigidos en el enunciado.
+
+2. Incluir el fichero leeme.txt correctamente explicado:
+    - REALIZADO
+    - Se identifican los autores y se documenta el estado de todos los criterios.
+
+3. Recibir y enviar datagramas UDP sin opciones IP ni fragmentación:
+    - REALIZADO
+    - Implementado el envío y la recepción de UDP sobre IPv4, con registro de la información recibida.
+    - Se comprobó en Mininet y Wireshark el envío de h1 a h2, la recepción y el contenido del datagrama.
+
+4. Recibir y enviar mensajes ICMP sin opciones IP ni fragmentación, incluyendo ping estándar:
+    - REALIZADO
+    - Implementados Echo Request, Echo Reply y el cálculo del RTT. El identificador ICMP es el número de pareja.
+    - Se comprobó en Mininet y Wireshark los mensajes, el RTT y las respuestas duplicadas (DUP!) con ping de Linux.
+
+5. Enviar y recibir mensajes ICMP con opciones IP:
+    - REALIZADO
+    - Implementada la inclusión y lectura de opciones IPv4 mediante --addOptions.
+    - Se comprobó en Mininet y Wireshark el envío, la recepción y la opción Record Route.
+
+6. Enviar y recibir mensajes ICMP con un tamaño determinado:
+    - REALIZADO
+    - Implementada la opción --icmpsize y el relleno con caracteres de la A a la Z.
+    - Se comprobó el tamaño y el contenido en Wireshark.
+
+7. Enviar datagramas UDP con fragmentación IP:
+    - REALIZADO
+    - Implementada la fragmentación según la MTU, con los valores de IPID, MF y offset correspondientes.
+    - Se comprobó en Mininet y Wireshark el envío de más de 3000 caracteres y repetirlo con MTU reducida.
+
+8. Enviar datagramas UDP con fragmentación y opciones IP:
+    - REALIZADO
+    - Implementado el envío fragmentado teniendo en cuenta las opciones y la longitud de cabecera IPv4.
+    - Se comprobó en Wireshark los fragmentos al combinar --addOptions, --dataFile y una MTU reducida.
+
+9. Enviar datagramas UDP fuera de la subred actual:
+    - REALIZADO
+    - Implementada la selección de la MAC del gateway cuando la IP destino está fuera de la subred.
+    - Se comprobó en Mininet y Wireshark que el envío a 8.8.8.8 utiliza la MAC del gateway.
+
+---------------------
+Observaciones:
+
+    - Se reutilizan Ethernet y ARP de la Práctica 2 y se implementan IPv4, UDP e ICMP.
+    - No se reensamblan fragmentos IP recibidos.
+    - IPID inicial e ICMP_ID se han configurado con el número de pareja 4.
