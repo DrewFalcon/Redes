@@ -65,9 +65,16 @@ if __name__ == "__main__":
 			#Pasamos los datos de cadena a bytes
 			udp_data = data.encode()
 	
-	icmp_data = b'ABCDEFGHIJKL'
 	#TODO: construir mensaje ICMP según opción --icmpsize
-	
+
+	if args.icmpsize is not None:
+		icmp_data = b"" 
+
+		#for i in range(args.icmpsize):
+		icmp_data += ''.join(chr(ord('A') + (i % 26)) for i in range(args.icmpsize)).encode()
+	else:
+		icmp_data = b'ABCDEFGHIJKL'
+
 	startEthernetLevel(args.interface)
 	initICMP()
 	initUDP()
