@@ -48,7 +48,45 @@ def process_ICMP_message(us,header,data,srcIp):
           
     '''
 
-    
+    # if len(data) < _MAX_HLEN:
+
+
+    type_mssg = data[0]
+    code_mssg = data[1]
+    checksum = struct.unpack('!H', data[2:4])[0]
+    identifier = struct.unpack('!H', data[4:6])[0]
+    number = struct.unpack('!H', data[6:8])[0]  
+    data_mssg = data[8:]
+
+
+    # Calcular el checksum de ICMP y comprobar si es correcto
+
+    # Podemos ver si el cchecksum creado es el mismo al recibido. Si no es igual, el checksum cambio por corrupcion de datos
+    # O podemos revisar si es 0 debido a la suma del final de ~s & 0xffff
+    if chksum(data) != 0: #!= checksum:
+        return
+
+    logging.debug(f'[ICMP] type={type_mssg} code={code_mssg}')
+
+
+    if type_mssg == ICMP_ECHO_REQUEST_TYPE:
+        sendICMPMessage(data_mssg, ICMP_ECHO_REPLY_TYPE, code_mssg, identifier, number, srcIp)
+        return
+
+    elif type_mssg == ICMP_ECHO_REPLY_TYPE:
+        recv_time = header.ts.tv_sec + header.ts.tv_usec * 1e-6
+        value = (srcIp, identifier, number)
+
+        with timeLock:
+            send_time = icmp_send_times.pop(value, None)    
+
+        if send_time is not None:
+            print(f'RTT = {(recv_time - send_time) * 1000:.3f} ms')        
+        return
+    else:
+        return
+
+
     
 
 def sendICMPMessage(data,type,code,icmp_id,icmp_seqnum,dstIP):
@@ -82,6 +120,27 @@ def sendICMPMessage(data,type,code,icmp_id,icmp_seqnum,dstIP):
     '''
   
     icmp_message = bytes()
+
+    if type != ICMP_ECHO_REQUEST_TYPE and type != ICMP_ECHO_REPLY_TYPE:
+        return False
+
+    placeholder = struct.pack('!BBHHH', type, code, 0x0000, icmp_id, icmp_seqnum)
+    icmp_message = placeholder + data
+
+    # Calcular el Checksum para añadirlo despues
+    checksum = checksum(icmp_message)
+    icmp_message = icmp_message[:2] + checksum + icmp_message[4:]
+
+
+    if type == ICMP_ECHO_REQUEST_TYPE:
+        with timeLock:
+            icmp_send_times[(dstIP, icmp_id, icmp_seqnum)] = time.time()
+
+    sendIPDatagram(dstIP, icmp_message, ICMP_PROTO)
+
+
+
+
    
 def initICMP():
     '''
@@ -95,3 +154,5 @@ def initICMP():
         Retorno: Ninguno
           
     '''
+
+    registerIPProtocol(process_ICMP_message, ICMP_PROTO) # ICMP_PROTO es 1
