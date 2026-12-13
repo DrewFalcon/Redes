@@ -48,7 +48,8 @@ def process_ICMP_message(us,header,data,srcIp):
           
     '''
 
-    # if len(data) < _MAX_HLEN:
+    if len(data) < 8:
+        return
 
 
     type_mssg = data[0]
@@ -128,15 +129,14 @@ def sendICMPMessage(data,type,code,icmp_id,icmp_seqnum,dstIP):
     icmp_message = placeholder + data
 
     # Calcular el Checksum para añadirlo despues
-    checksum = checksum(icmp_message)
-    icmp_message = icmp_message[:2] + checksum + icmp_message[4:]
-
+    checksum = chksum(icmp_message)
+    icmp_message = icmp_message[:2] + struct.pack('H', checksum) + icmp_message[4:]
 
     if type == ICMP_ECHO_REQUEST_TYPE:
         with timeLock:
             icmp_send_times[(dstIP, icmp_id, icmp_seqnum)] = time.time()
 
-    sendIPDatagram(dstIP, icmp_message, ICMP_PROTO)
+    return sendIPDatagram(dstIP, icmp_message, ICMP_PROTO)
 
 
 

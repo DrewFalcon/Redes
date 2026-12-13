@@ -5,7 +5,7 @@
     Autor: Javier Ramos <javier.ramos@uam.es>
     2022 EPS-UAM
 '''
-from P3.materialP3.ethernet import *
+from ethernet import *
 from arp import *
 from fcntl import ioctl
 import subprocess
@@ -121,9 +121,37 @@ def process_IP_datagram(us,header,data,srcMac):
             -srcMac: MAC origen de la trama Ethernet que se ha recibido
         Retorno: Ninguno
     '''
+    if len(data) < IP_MIN_HLEN:
+        return
 
+    version = data[0] >> 4
+    ihl = (data[0] & 0x0F) * 4
+    if version != 4 or ihl < IP_MIN_HLEN or ihl > IP_MAX_HLEN or len(data) < ihl:
+        return
 
+    tos = data[1]
+    total_length, ipid, flags_offset = struct.unpack('!HHH', data[2:8])
+    ttl = data[8]
+    protocol = data[9]
+    srcIP, dstIP = struct.unpack('!II', data[12:20])
 
+    if total_length < ihl or total_length > len(data):
+        return
+    if chksum(data[:ihl]) != 0:
+        return
+
+    df = (flags_offset >> 14) & 1
+    mf = (flags_offset >> 13) & 1
+    offset = (flags_offset & 0x1FFF) * 8
+    logging.debug('IP: IHL=%d ToS=%d IPID=%d DF=%d MF=%d offset=%d TTL=%d protocolo=%d origen=%s destino=%s',
+                  ihl, tos, ipid, df, mf, offset, ttl, protocol,
+                  socket.inet_ntoa(struct.pack('!I', srcIP)),
+                  socket.inet_ntoa(struct.pack('!I', dstIP)))
+
+    if offset != 0:
+        return
+    if protocol in protocols:
+        protocols[protocol](us, header, data[ihl:total_length], srcIP)
 
 
 def registerIPProtocol(callback,protocol):
@@ -147,9 +175,11 @@ def registerIPProtocol(callback,protocol):
             -protocol: valor del campo protocolo de IP para el cuál se quiere registrar una función de callback.
         Retorno: Ninguno 
     '''
+    protocols[protocol] = callback
+
 
 def initIP(interface,opts=None):
-    global myIP, MTU, netmask, defaultGW,ipOpts
+    global myIP, MTU, netmask, defaultGW,ipOpts,IPID
     '''
         Nombre: initIP
         Descripción: Esta función inicializará el nivel IP. Esta función debe realizar, al menos, las siguientes tareas:
@@ -167,6 +197,23 @@ def initIP(interface,opts=None):
             -opts: array de bytes con las opciones a nivel IP a incluir en los datagramas o None si no hay opciones a añadir
         Retorno: True o False en función de si se ha inicializado el nivel o no
     '''
+    if initARP(interface) != 0:
+        return False
+
+    try:
+        myIP = getIP(interface)
+        MTU = getMTU(interface)
+        netmask = getNetmask(interface)
+        defaultGW = getDefaultGW(interface)
+    except (OSError, ValueError, struct.error) as error:
+        logging.error('Error inicializando IP: %s', error)
+        return False
+
+    ipOpts = opts
+    registerEthCallback(process_IP_datagram, 0x0800)
+    IPID = 4
+    return True
+
 
 def sendIPDatagram(dstIP,data,protocol):
     global IPID
@@ -195,5 +242,47 @@ def sendIPDatagram(dstIP,data,protocol):
     '''
     ip_header = bytes()
 
+    options = ipOpts if ipOpts is not None else bytes()
+    if len(options) > 40 or len(options) % 4 != 0:
+        return False
+    hlen = IP_MIN_HLEN + len(options)
+    if MTU < hlen or hlen + len(data) > 65535:
+        return False
 
+    if (dstIP & netmask) == (myIP & netmask):
+        dstMac = ARPResolution(dstIP)
+    else:
+        dstMac = ARPResolution(defaultGW)
+    if dstMac is None:
+        return False
 
+    max_data = MTU - hlen
+    if len(data) > max_data:
+        max_data = (max_data // 8) * 8
+        if max_data == 0:
+            return False
+
+    pos = 0
+    while True:
+        fragment = data[pos:pos + max_data]
+        mf = 1 if pos + len(fragment) < len(data) else 0
+        flags_offset = (mf << 13) | (pos // 8)
+        total_length = hlen + len(fragment)
+
+        ip_header = struct.pack('!BBHHHBBHII',
+                                (4 << 4) | (hlen // 4), 1,
+                                total_length, IPID, flags_offset,
+                                40, protocol, 0, myIP, dstIP) + options
+        checksum = chksum(ip_header)
+        ip_header = ip_header[:10] + struct.pack('H', checksum) + ip_header[12:]
+
+        datagram = ip_header + fragment
+        if sendEthernetFrame(datagram, len(datagram), 0x0800, dstMac) != 0:
+            return False
+
+        if mf == 0:
+            break
+        pos += len(fragment)
+
+    IPID = (IPID + 1) & 0xFFFF
+    return True

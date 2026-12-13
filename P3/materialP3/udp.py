@@ -1,5 +1,5 @@
 '''
-    icmp.py
+    udp.py
     
     Funciones necesarias para implementar el nivel UDP
     Autor: Javier Ramos <javier.ramos@uam.es>
@@ -105,10 +105,8 @@ def sendUDPDatagram(data,dstPort,dstIP):
 
     udp_datagram = origen + destino + longitud + checksum + data
 
-    sendIPDatagram(dstIP, udp_datagram, UDP_PROTO)
+    return sendIPDatagram(dstIP, udp_datagram, UDP_PROTO)
 
-
-    return True
 
 
 def initUDP():
